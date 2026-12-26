@@ -79,3 +79,7 @@ HA 原有的 `LCD Expression` 選單保留同名：
 The v0.4 head's local Git package + external components build passed ESPHome 2026.12.2 / ESP-IDF 6.1.1 from a fresh workspace. Configuration, generated C++, all previous face/motion/battery tests, and the new display tests passed. Factory and OTA images generated with dummy local credentials (not included in the repository). OTA image = 1,865,824 bytes, 23.0% of the app partition; static RAM = 129,954 / 341,760 bytes (38.0%). Static RAM is not free runtime memory. The already validated base V0.1 firmware is unchanged.
 
 頭部 V0.4 已完成完整編譯及程式測試，OTA 映像 1,865,824 bytes（23.0% 分割區），靜態 RAM 38.0%。底座韌體未修改。持續保留實機螢幕、HA 資料、充電、語音及圖傳同時運作的驗收需求。
+
+The same head v0.4 firmware also passed a complete compile using a fresh public GitHub checkout and both package/external component sources pinned to commit `8cb0b25cdc5bf88f12f3db58af4e817dbcd461ae`; the image and static memory usage exactly match the local build. No repository credentials were needed.
+
+另以公開 GitHub 固定版本 `8cb0b25cdc5bf88f12f3db58af4e817dbcd461ae` 完整編譯通過，韌體與靜態記憶體用量與本地驗證一致，不需 GitHub Token。

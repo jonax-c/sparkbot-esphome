@@ -6,7 +6,7 @@
 
 Control ESP-SparkBot with ESPHome. The ESP32-S3 head (v0.4) includes an idle clock/weather/battery display, independent battery telemetry, the camera, animated expressions, Home Assistant Assist/OpenAI voice, and UART motion control. The ESP32-C2 tracked base (v0.1) preserves the original head-to-base UART interface and controls the motors, charging indicators, and LEDs. The two ESPHome devices can be updated independently and retain the original four-pin magnetic UART connection.
 
-Head v0.4 passed a full Git package firmware compilation with ESPHome 2026.12.2 / ESP-IDF 6.1.1. The unchanged base v0.1 previously passed a clean full build from the public GitHub packages. Git package loading, configuration validation, C++ source generation and host-side regression tests also passed. Physical flashing and hardware testing remain outstanding.
+Head v0.4 passed a full firmware compilation from the public GitHub packages with ESPHome 2026.12.2 / ESP-IDF 6.1.1. The unchanged base v0.1 previously passed a clean full build from the public GitHub packages. Git package loading, configuration validation, C++ source generation and host-side regression tests also passed. Physical flashing and hardware testing remain outstanding.
 
 ### Installation via GitHub
 
@@ -54,7 +54,7 @@ Original SparkBot hardware, firmware, and expression assets: [ESP-Friends upstre
 
 ## 繁體中文
 
-以 ESPHome 控制 ESP-SparkBot：ESP32-S3 頭部 V0.4（待機時鐘、天氣、雙電池資訊頁、獨立電池電量、攝影機、表情、HA Assist/OpenAI 語音、UART 車控），ESP32-C2 底座 V0.1（原廠頭部 UART 相容、馬達、充電及 LED）。兩個 ESPHome 裝置可獨立升級，保留 4P 磁吸 UART。頭部 V0.4 已使用 Git 套件，在 ESPHome 2026.12.2 / ESP-IDF 6.1.1 環境完整編譯通過；未修改的底座 V0.1 曾使用公開 GitHub 套件完整編譯通過；Git 套件載入、設定驗證、C++ 生成及 host 回歸測試亦通過。尚無實機燒錄結果。
+以 ESPHome 控制 ESP-SparkBot：ESP32-S3 頭部 V0.4（待機時鐘、天氣、雙電池資訊頁、獨立電池電量、攝影機、表情、HA Assist/OpenAI 語音、UART 車控），ESP32-C2 底座 V0.1（原廠頭部 UART 相容、馬達、充電及 LED）。兩個 ESPHome 裝置可獨立升級，保留 4P 磁吸 UART。頭部 V0.4 已使用公開 GitHub 套件，在 ESPHome 2026.12.2 / ESP-IDF 6.1.1 環境完整編譯通過；未修改的底座 V0.1 曾使用公開 GitHub 套件完整編譯通過；Git 套件載入、設定驗證、C++ 生成及 host 回歸測試亦通過。尚無實機燒錄結果。
 
 ### ESPHome Git 安裝
 
