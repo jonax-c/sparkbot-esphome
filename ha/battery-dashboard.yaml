@@ -1,0 +1,22 @@
+# Import as a manual card in HA. Adjust entity IDs if HA assigned new ones.
+type: entities
+title: SparkBot Batteries / 電量
+entities:
+  - type: section
+    label: Head / 頭部
+  - entity: sensor.sparkbot_battery_level_estimate
+    name: Head Battery
+  - entity: sensor.sparkbot_battery_voltage
+    name: Head Voltage
+  - entity: binary_sensor.sparkbot_low_battery
+    name: Head Low Battery
+  - type: section
+    label: Tracked Base / 底座
+  - entity: sensor.sparkbot_base_battery_level_estimate
+    name: Base Battery
+  - entity: sensor.sparkbot_base_battery_voltage
+    name: Base Voltage
+  - entity: binary_sensor.sparkbot_base_low_battery
+    name: Base Low Battery
+  - entity: binary_sensor.sparkbot_base_charging
+    name: Base Charging (not head)

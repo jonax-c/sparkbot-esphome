@@ -10,6 +10,15 @@ cards:
     show_name: true
     show_state: false
   - type: entities
+    title: SparkBot 頭部電池
+    entities:
+      - entity: sensor.sparkbot_battery_voltage
+        name: 頭部電池電壓
+      - entity: sensor.sparkbot_battery_level_estimate
+        name: 頭部估計電量
+      - entity: binary_sensor.sparkbot_low_battery
+        name: 頭部低電量
+  - type: entities
     title: SparkBot 操控設定
     entities:
       - entity: number.sparkbot_drive_speed

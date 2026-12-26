@@ -1,4 +1,4 @@
-# SparkBot ESP32-S3 head v0.2: camera, original C2 drive, LCD faces, HA/OpenAI voice.
+# SparkBot ESP32-S3 head v0.3: v0.2 plus independent head battery telemetry.
 # Hardware baseline: ESP-SparkBot MAIN V1.2, ESP32-S3-WROOM-1-N16R8, OV2640.
 substitutions:
   device_name: sparkbot
@@ -6,6 +6,8 @@ substitutions:
   # Direction conventions are configurable; verify with tracks lifted.
   x_sign: "1.0"
   y_sign: "1.0"
+  # R36 and R39 are both 100k on head V1.2; adjust after DMM comparison.
+  head_battery_scale: "2.0"
 
 esphome:
   name: ${device_name}
@@ -148,6 +150,12 @@ binary_sensor:
     name: Drive Requested
     entity_category: diagnostic
 
+  - platform: template
+    id: head_low_battery
+    name: Low Battery
+    device_class: battery
+    entity_category: diagnostic
+
   - platform: gpio
     id: talk_key
     internal: true
@@ -162,6 +170,48 @@ binary_sensor:
         max_length: 1000ms
         then:
           - script.execute: start_conversation
+
+
+# Head V1.2: VBAT -> R36/R39 100k divider + C55 -> GPIO14 (ADC2_CH3).
+# The charger CHRG# only drives LED1, not a GPIO: do not fabricate a charging entity.
+sensor:
+  - platform: adc
+    id: head_battery_voltage
+    name: Battery Voltage
+    pin: GPIO14
+    attenuation: 12db
+    samples: 4
+    sampling_mode: avg
+    update_interval: 10s
+    device_class: voltage
+    state_class: measurement
+    unit_of_measurement: V
+    accuracy_decimals: 2
+    filters:
+      - lambda: return sparkbot::battery::voltage(x, ${head_battery_scale});
+      # If a reading is no longer published, avoid retaining a stale value.
+      - timeout:
+          timeout: 35s
+          value: !lambda return NAN;
+    on_value:
+      then:
+        - lambda: |-
+            const float percent = sparkbot::battery::percentage(x);
+            id(head_battery_level).publish_state(percent);
+            if (std::isfinite(percent)) {
+              // 20% of the shared 3.30–4.20 V approximate scale.
+              id(head_low_battery).publish_state(x <= 3.48f);
+            } else {
+              id(head_low_battery).invalidate_state();
+            }
+  - platform: template
+    id: head_battery_level
+    name: Battery Level Estimate
+    device_class: battery
+    state_class: measurement
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    update_interval: never
 
 number:
   - platform: template

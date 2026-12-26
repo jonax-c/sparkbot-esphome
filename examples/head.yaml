@@ -5,6 +5,8 @@ substitutions:
   sparkbot_wifi_ssid: !secret wifi_ssid
   sparkbot_wifi_password: !secret wifi_password
   sparkbot_head_api_key: !secret sparkbot_api_key
+  # Optional battery voltage calibration: actual battery voltage / ADC voltage.
+  head_battery_scale: "2.0"
 
 packages:
   sparkbot:
