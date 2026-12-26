@@ -1,5 +1,6 @@
 #pragma once
 #include "sparkbot_face_data.h"
+#include "sparkbot_status.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstddef>
@@ -27,6 +28,10 @@ inline Face choose_face(std::string_view mode, VoicePhase voice, bool moving) {
     case VoicePhase::Speaking: return Face::Speak;
     default: return moving ? Face::Running : Face::Look;
   }
+}
+// Auto changes the idle scene only; original manual options and legacy Face Auto remain.
+inline bool show_status(std::string_view mode, VoicePhase voice, bool moving) {
+  return mode == "Auto" && voice == VoicePhase::Idle && !moving;
 }
 inline VoicePhase &voice_phase() { static VoicePhase phase = VoicePhase::Idle; return phase; }
 
@@ -66,27 +71,44 @@ class FacePlayer {
  public:
   void render(esphome::display::Display &lcd, Face face, uint32_t now) {
     if (lcd.is_failed()) return;
+    if (status_visible_) { status_visible_ = false; started_ = false; }
     if (!started_ || face != current_) {
       current_ = face; start_ = now; last_frame_ = UINT16_MAX; started_ = true;
     }
     const uint16_t index = frame_ref(face, uint32_t(now - start_));
     if (index == last_frame_) return;  // deduplicate identical consecutive pictures
-    if (!buffer_) {
-      buffer_ = static_cast<uint16_t *>(heap_caps_malloc(FACE_PIXELS * sizeof(uint16_t),
-                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-      if (!buffer_) {
-        if (!logged_) ESP_LOGE("sparkbot_face", "Unable to allocate frame buffer in PSRAM; skipping LCD frame");
-        logged_ = true; return;
-      }
-    }
+    if (!ensure_buffer()) return;
     if (!decode_face(index, buffer_, FACE_PIXELS)) {
       ESP_LOGE("sparkbot_face", "Invalid generated face frame"); return;
     }
-    lcd.draw_pixels_at(0, 0, FACE_W, FACE_H, reinterpret_cast<const uint8_t *>(buffer_),
-                     esphome::display::COLOR_BITNESS_565, true);
+    draw(lcd);
     last_frame_ = index;
   }
+  void render_status(esphome::display::Display &lcd, const status::View &view) {
+    if (lcd.is_failed() || (status_visible_ && last_status_ == view)) return;
+    if (!ensure_buffer() || !status::render(view, buffer_, FACE_PIXELS)) return;
+    draw(lcd);
+    status_visible_ = true; last_status_ = view;
+    // Force a redraw even if the resumed expression frame equals the last pre-dashboard frame.
+    started_ = false; last_frame_ = UINT16_MAX;
+  }
  private:
+  bool ensure_buffer() {
+    if (buffer_) return true;
+    buffer_ = static_cast<uint16_t *>(heap_caps_malloc(FACE_PIXELS * sizeof(uint16_t),
+                      MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!buffer_ && !logged_) {
+      ESP_LOGE("sparkbot_face", "Unable to allocate LCD frame buffer in PSRAM");
+      logged_ = true;
+    }
+    return buffer_ != nullptr;
+  }
+  void draw(esphome::display::Display &lcd) {
+    lcd.draw_pixels_at(0, 0, FACE_W, FACE_H, reinterpret_cast<const uint8_t *>(buffer_),
+                     esphome::display::COLOR_BITNESS_565, true);
+  }
+  bool status_visible_{false};
+  status::View last_status_{};
   uint16_t *buffer_{nullptr};
   uint16_t last_frame_{UINT16_MAX};
   Face current_{Face::Look};

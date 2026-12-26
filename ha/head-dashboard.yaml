@@ -95,7 +95,7 @@ cards:
     title: LCD 與語音
     entities:
       - entity: select.sparkbot_lcd_expression
-        name: 表情（Auto 自動）
+        name: 螢幕模式（Auto 資訊／表情）
       - entity: switch.sparkbot_local_wake_word
         name: 本地喚醒詞 Okay Nabu
       - entity: number.sparkbot_voice_volume

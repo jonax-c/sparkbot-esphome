@@ -1,4 +1,4 @@
-# SparkBot ESP32-S3 head v0.3: v0.2 plus independent head battery telemetry.
+# SparkBot ESP32-S3 head v0.4: v0.3 plus idle clock, HA weather and dual-battery LCD dashboard.
 # Hardware baseline: ESP-SparkBot MAIN V1.2, ESP32-S3-WROOM-1-N16R8, OV2640.
 substitutions:
   device_name: sparkbot
@@ -8,6 +8,10 @@ substitutions:
   y_sign: "1.0"
   # R36 and R39 are both 100k on head V1.2; adjust after DMM comparison.
   head_battery_scale: "2.0"
+  # HA entity IDs are configurable in the local device YAML.
+  dashboard_weather_entity: weather.forecast_home
+  dashboard_base_battery_entity: sensor.sparkbot_base_battery_level_estimate
+  dashboard_base_charging_entity: binary_sensor.sparkbot_base_charging
 
 esphome:
   name: ${device_name}
@@ -172,9 +176,39 @@ binary_sensor:
           - script.execute: start_conversation
 
 
+# Timezone is automatically synchronized from Home Assistant by ESPHome
+# 2026.12.2 when no manual timezone is configured.
+time:
+  - platform: homeassistant
+    id: dashboard_clock
+
+text_sensor:
+  - platform: homeassistant
+    id: dashboard_weather_condition
+    entity_id: ${dashboard_weather_entity}
+    internal: true
+  - platform: homeassistant
+    id: dashboard_weather_unit
+    entity_id: ${dashboard_weather_entity}
+    attribute: temperature_unit
+    internal: true
+  - platform: homeassistant
+    id: dashboard_base_charge
+    entity_id: ${dashboard_base_charging_entity}
+    internal: true
+
 # Head V1.2: VBAT -> R36/R39 100k divider + C55 -> GPIO14 (ADC2_CH3).
 # The charger CHRG# only drives LED1, not a GPIO: do not fabricate a charging entity.
 sensor:
+  - platform: homeassistant
+    id: dashboard_weather_temp
+    entity_id: ${dashboard_weather_entity}
+    attribute: temperature
+    internal: true
+  - platform: homeassistant
+    id: dashboard_base_level
+    entity_id: ${dashboard_base_battery_entity}
+    internal: true
   - platform: adc
     id: head_battery_voltage
     name: Battery Voltage
@@ -326,8 +360,42 @@ interval:
     then:
       - lambda: |-
           const auto mode = id(face_mode).current_option();
-          auto face = sparkbot::choose_face(std::string_view(mode.empty() ? "" : mode.c_str(), mode.size()), sparkbot::voice_phase(), sparkbot::motion().active());
-          sparkbot::face_player().render(*id(face_lcd), face, millis());
+          const std::string_view display_mode(mode.empty() ? "" : mode.c_str(), mode.size());
+          const auto voice = sparkbot::voice_phase();
+          const bool moving = sparkbot::motion().active();
+          const bool ha_online = api::global_api_server && api::global_api_server->is_connected(true);
+          // Discard HA cached states on disconnect. Local head battery and a
+          // previously synchronized clock remain useful offline.
+          static bool previously_online = false;
+          if (previously_online && !ha_online) {
+            id(dashboard_weather_condition).publish_state("");
+            id(dashboard_weather_unit).publish_state("");
+            id(dashboard_weather_temp).publish_state(NAN);
+            id(dashboard_base_level).publish_state(NAN);
+            id(dashboard_base_charge).publish_state("");
+          }
+          previously_online = ha_online;
+          if (sparkbot::show_status(display_mode, voice, moving)) {
+            sparkbot::status::View view;
+            const auto t = id(dashboard_clock).now();
+            if (t.is_valid()) {
+              view.hour = t.hour; view.minute = t.minute;
+              view.month = t.month; view.day = t.day_of_month; view.weekday = t.day_of_week;
+            }
+            view.head = sparkbot::status::battery_percent(id(head_battery_level).has_state() ? id(head_battery_level).state : NAN);
+            view.ha_online = ha_online;
+            if (ha_online) {
+              view.weather = sparkbot::status::weather_code(id(dashboard_weather_condition).state);
+              view.temp = sparkbot::status::temperature(id(dashboard_weather_temp).has_state() ? id(dashboard_weather_temp).state : NAN);
+              view.unit = sparkbot::status::temperature_unit(id(dashboard_weather_unit).state);
+              view.base = sparkbot::status::battery_percent(id(dashboard_base_level).has_state() ? id(dashboard_base_level).state : NAN);
+              view.base_charging = id(dashboard_base_charge).state == "on";
+            }
+            sparkbot::face_player().render_status(*id(face_lcd), view);
+          } else {
+            auto face = sparkbot::choose_face(display_mode, voice, moving);
+            sparkbot::face_player().render(*id(face_lcd), face, millis());
+          }
 
 # LCD ST7789 240x240; matches official BSP. GPIO46 is BOTH LCD backlight and
 # NS4150B amplifier enable on MAIN V1.2. Keep high; never PWM or expose as dimmer.
@@ -369,6 +437,7 @@ select:
     initial_option: Auto
     options:
       - Auto
+      - Face Auto
       - Look
       - Ask
       - Think

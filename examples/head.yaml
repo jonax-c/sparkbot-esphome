@@ -7,6 +7,10 @@ substitutions:
   sparkbot_head_api_key: !secret sparkbot_api_key
   # Optional battery voltage calibration: actual battery voltage / ADC voltage.
   head_battery_scale: "2.0"
+  # Change these if Home Assistant assigned different entity IDs.
+  dashboard_weather_entity: weather.forecast_home
+  dashboard_base_battery_entity: sensor.sparkbot_base_battery_level_estimate
+  dashboard_base_charging_entity: binary_sensor.sparkbot_base_charging
 
 packages:
   sparkbot:
