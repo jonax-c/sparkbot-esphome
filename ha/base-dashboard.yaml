@@ -1,0 +1,12 @@
+type: entities
+title: SparkBot Base
+entities:
+  - entity: sensor.sparkbot_base_battery_voltage
+  - entity: sensor.sparkbot_base_battery_level_estimate
+  - entity: binary_sensor.sparkbot_base_charging
+  - entity: binary_sensor.sparkbot_base_low_battery
+  - entity: binary_sensor.sparkbot_base_head_uart_link
+  - entity: binary_sensor.sparkbot_base_motor_output_active
+  - entity: select.sparkbot_base_light_mode
+  - entity: switch.sparkbot_base_drive_inhibit
+  - entity: switch.sparkbot_base_lock_drive_while_charging

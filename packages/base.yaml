@@ -1,0 +1,221 @@
+substitutions:
+  base_flash_size: 2MB
+  battery_scale: "2.0"
+
+esphome:
+  name: sparkbot-base
+  friendly_name: SparkBot Base
+  min_version: 2026.12.2
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          sparkbot_base::core().stop();
+          sparkbot_base::motor().apply(id(m1a), id(m1b), id(m2a), id(m2b), {});
+          sparkbot_base::pixels().begin();
+  on_shutdown:
+    priority: 700
+    then:
+      - lambda: |-
+          sparkbot_base::core().inhibit();
+          sparkbot_base::motor().apply(id(m1a), id(m1b), id(m2a), id(m2b), {});
+  on_loop:
+    then:
+      - lambda: |-
+          auto &c = sparkbot_base::core();
+          const auto now = millis();
+          c.block(id(drive_inhibit).state || !id(charging).has_state() || (id(lock_charging).state && id(charging).state));
+          // Check timeout before accepting any queued UART data.
+          const bool expired = c.tick(now);
+          if (expired || id(head_uart).available() > 64) {
+            sparkbot_base::motor().apply(id(m1a), id(m1b), id(m2a), id(m2b), {});
+            c.fault();
+            uint8_t b;
+            for (int i=0; i<256 && id(head_uart).available(); ++i) id(head_uart).read_byte(&b);
+          } else {
+            uint8_t b;
+            auto echo = [&](const char *p, size_t n) {
+              id(head_uart).write_array(reinterpret_cast<const uint8_t *>(p), n);
+            };
+            while (id(head_uart).available() && id(head_uart).read_byte(&b)) c.receive(b, now, echo);
+            c.flush(now, echo);
+          }
+          sparkbot_base::motor().apply(id(m1a), id(m1b), id(m2a), id(m2b), c.duty());
+          sparkbot_base::pixels().render(c.light_mode(), id(charging).state, id(low_battery).state, now);
+
+esp32:
+  variant: esp32c2
+  flash_size: ${base_flash_size}
+  framework:
+    type: esp-idf
+    advanced:
+      include_builtin_idf_components:
+        - esp_driver_spi
+    sdkconfig_options:
+      CONFIG_XTAL_FREQ_26: "y"
+
+logger:
+  level: WARN
+  hardware_uart: UART0
+
+wifi:
+  ssid: ${sparkbot_wifi_ssid}
+  password: ${sparkbot_wifi_password}
+  reboot_timeout: 0s
+
+api:
+  encryption:
+    key: ${sparkbot_base_api_key}
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    encryption: {}
+    on_begin:
+      then:
+        - lambda: |-
+            sparkbot_base::core().inhibit();
+            sparkbot_base::motor().apply(id(m1a), id(m1b), id(m2a), id(m2b), {});
+
+uart:
+  id: head_uart
+  tx_pin: GPIO10
+  rx_pin: GPIO18
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 256
+  rx_full_threshold: 1
+
+output:
+  - platform: ledc
+    id: m1a
+    pin: GPIO4
+    frequency: 4000Hz
+    channel: 0
+  - platform: ledc
+    id: m1b
+    pin: GPIO5
+    frequency: 4000Hz
+    channel: 1
+  - platform: ledc
+    id: m2a
+    pin: GPIO6
+    frequency: 4000Hz
+    channel: 2
+  - platform: ledc
+    id: m2b
+    pin: GPIO7
+    frequency: 4000Hz
+    channel: 3
+
+binary_sensor:
+  - platform: gpio
+    id: charging
+    name: "Charging"
+    device_class: battery_charging
+    pin:
+      number: GPIO2
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_off: 100ms
+  - platform: template
+    id: low_battery
+    name: "Low Battery"
+    device_class: battery
+    lambda: |-
+      if (!id(battery_adc).has_state() || !std::isfinite(id(battery_adc).state)) return {};
+      return id(battery_adc).state <= 3.48f;
+  - platform: template
+    name: "Head UART Link"
+    device_class: connectivity
+    lambda: return sparkbot_base::core().link(millis());
+  - platform: template
+    name: "Motor Output Active"
+    lambda: return sparkbot_base::core().duty().left != 0 || sparkbot_base::core().duty().right != 0;
+
+sensor:
+  - platform: adc
+    id: battery_adc
+    pin: GPIO3
+    attenuation: 12db
+    internal: true
+    update_interval: 100ms
+    filters:
+      - multiply: ${battery_scale}
+      - sliding_window_moving_average:
+          window_size: 10
+          send_every: 1
+          send_first_at: 1
+  - platform: template
+    name: "Battery Voltage"
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 2
+    update_interval: 5s
+    lambda: |-
+      if (!id(battery_adc).has_state()) return {};
+      return id(battery_adc).state;
+  - platform: template
+    name: "Battery Level Estimate"
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: |-
+      if (!id(battery_adc).has_state() || !std::isfinite(id(battery_adc).state)) return {};
+      return std::clamp((id(battery_adc).state - 3.30f) * (100.0f / 0.90f), 0.0f, 100.0f);
+
+switch:
+  - platform: template
+    id: drive_inhibit
+    name: "Drive Inhibit"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    turn_on_action:
+      - lambda: |-
+          sparkbot_base::core().block(true);
+          sparkbot_base::motor().apply(id(m1a), id(m1b), id(m2a), id(m2b), {});
+  - platform: template
+    id: lock_charging
+    name: "Lock Drive While Charging"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+select:
+  - platform: template
+    id: light_mode
+    name: "Light Mode"
+    optimistic: true
+    restore_value: false
+    initial_option: Sleep
+    options:
+      - Charging Red
+      - Low Battery Red
+      - White
+      - White Blink
+      - White Breathe Slow
+      - White Breathe Fast
+      - Rainbow
+      - Light Show
+      - Sleep
+    set_action:
+      - lambda: |-
+          sparkbot_base::core().set_light(sparkbot_base::mode_index(x.c_str()));
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          auto mode = sparkbot_base::core().light_mode();
+          const char *name = sparkbot_base::mode_name(mode);
+          auto current = id(light_mode).current_option();
+          if (current != name) id(light_mode).publish_state(name);
+
+# The calling device YAML supplies the matching external_components entry.
+sparkbot_base: {}

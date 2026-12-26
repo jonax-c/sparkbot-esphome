@@ -1,0 +1,39 @@
+# Optional: merge these five scripts into Home Assistant scripts.yaml.
+# Reload scripts; expose ONLY the scripts you want Assist to be able to run.
+# The OpenAI conversation agent must use the Device control tool set.
+# The same finite ESPHome lease, UART and link checks remain effective.
+# Do not expose unrelated movement controls to the AI agent by default.
+sparkbot_voice_forward:
+  alias: SparkBot 前進一下
+  description: Only for an explicit voice request to move forward briefly.
+  mode: single
+  sequence:
+    - action: esphome.sparkbot_drive
+      data: {x: 0.0, y: 0.25, duration_ms: 500}
+sparkbot_voice_backward:
+  alias: SparkBot 後退一下
+  description: Only for an explicit voice request to move backward briefly.
+  mode: single
+  sequence:
+    - action: esphome.sparkbot_drive
+      data: {x: 0.0, y: -0.25, duration_ms: 500}
+sparkbot_voice_left:
+  alias: SparkBot 左轉一下
+  description: Only for an explicit voice request to turn left briefly.
+  mode: single
+  sequence:
+    - action: esphome.sparkbot_drive
+      data: {x: -0.25, y: 0.0, duration_ms: 500}
+sparkbot_voice_right:
+  alias: SparkBot 右轉一下
+  description: Only for an explicit voice request to turn right briefly.
+  mode: single
+  sequence:
+    - action: esphome.sparkbot_drive
+      data: {x: 0.25, y: 0.0, duration_ms: 500}
+sparkbot_voice_stop:
+  alias: SparkBot 停止
+  description: Stop the robot's current movement request.
+  mode: single
+  sequence:
+    - action: esphome.sparkbot_stop

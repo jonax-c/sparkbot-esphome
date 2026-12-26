@@ -1,0 +1,496 @@
+# SparkBot ESP32-S3 head v0.2: camera, original C2 drive, LCD faces, HA/OpenAI voice.
+# Hardware baseline: ESP-SparkBot MAIN V1.2, ESP32-S3-WROOM-1-N16R8, OV2640.
+substitutions:
+  device_name: sparkbot
+  friendly_name: SparkBot
+  # Direction conventions are configurable; verify with tracks lifted.
+  x_sign: "1.0"
+  y_sign: "1.0"
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.12.2
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          sparkbot::motion().stop();
+          sparkbot::voice_phase() = sparkbot::VoicePhase::Idle;
+      - output.turn_on: lcd_amp_enable
+      - speaker.volume_set:
+          id: voice_speaker
+          volume: 35%
+  on_shutdown:
+    priority: 600
+    then:
+      - lambda: |-
+          sparkbot::motion().inhibit();
+          const auto f = sparkbot::Motion::format(0, 0);
+          id(chassis_uart).write_str(f.data());
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  flash_mode: qio
+  framework:
+    type: esp-idf
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+wifi:
+  ssid: ${sparkbot_wifi_ssid}
+  password: ${sparkbot_wifi_password}
+  power_save_mode: none
+  on_disconnect:
+    - lambda: sparkbot::motion().stop();
+
+api:
+  encryption:
+    key: ${sparkbot_head_api_key}
+  on_client_disconnected:
+    - lambda: sparkbot::motion().stop();
+  actions:
+    - action: drive
+      variables:
+        x: float
+        y: float
+        duration_ms: int
+      then:
+        - lambda: |-
+            if (!sparkbot::motion().request(x * ${x_sign}, y * ${y_sign}, duration_ms, millis()))
+              ESP_LOGW("sparkbot", "Drive rejected (link unavailable, invalid value or duration < 150ms)");
+    - action: stop
+      then:
+        - lambda: sparkbot::motion().stop();
+
+    - action: talk
+      then:
+        - script.execute: start_conversation
+    - action: stop_talking
+      then:
+        - voice_assistant.stop:
+            id: assistant
+        - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Idle;
+        - script.execute: rearm_wake_word
+
+ota:
+  - platform: esphome
+    encryption: {}  # inherits the native API key (ESPHome 2026.12+)
+    on_begin:
+      - micro_wake_word.stop:
+          id: local_wake
+      - voice_assistant.stop:
+          id: assistant
+      - lambda: |-
+          sparkbot::motion().inhibit();
+          const auto f = sparkbot::Motion::format(0, 0);
+          id(chassis_uart).write_str(f.data());
+
+# S3 GPIO38 TX -> C2 GPIO18 RX; S3 GPIO48 RX <- C2 GPIO10 TX.
+# Do not connect the chassis to the USB debug UART; use the original 4P link.
+uart:
+  id: chassis_uart
+  tx_pin: GPIO38
+  rx_pin: GPIO48
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 512
+
+# Original SparkBot BSP camera pinout, D0 through D7 order.
+i2c:
+  id: board_i2c
+  sda: GPIO4
+  scl: GPIO5
+  frequency: 100kHz
+  scan: false
+
+esp32_camera:
+  id: sparkbot_camera
+  name: Camera
+  external_clock:
+    pin: GPIO15
+    frequency: 16MHz
+  i2c_id: board_i2c
+  data_pins: [GPIO11, GPIO9, GPIO8, GPIO10, GPIO12, GPIO18, GPIO17, GPIO16]
+  vsync_pin: GPIO6
+  href_pin: GPIO7
+  pixel_clock_pin: GPIO13
+  # No GPIO-controlled PWDN or RESET in stock BSP.
+  resolution: 320x240
+  pixel_format: JPEG
+  jpeg_quality: 12
+  frame_buffer_count: 2
+  frame_buffer_location: PSRAM
+  vertical_flip: true
+  horizontal_mirror: false
+  max_framerate: 10 fps
+  idle_framerate: 0.1 fps
+
+binary_sensor:
+  - platform: status
+    name: Online
+    entity_category: diagnostic
+  - platform: template
+    id: chassis_link
+    name: Chassis UART Link
+    entity_category: diagnostic
+    device_class: connectivity
+  - platform: template
+    id: drive_requested
+    name: Drive Requested
+    entity_category: diagnostic
+
+  - platform: gpio
+    id: talk_key
+    internal: true
+    pin:
+      number: GPIO0
+      mode: INPUT_PULLUP
+      inverted: true
+    filters:
+      - delayed_on_off: 30ms
+    on_click:
+      - min_length: 50ms
+        max_length: 1000ms
+        then:
+          - script.execute: start_conversation
+
+number:
+  - platform: template
+    id: drive_speed
+    name: Drive Speed
+    unit_of_measurement: "%"
+    min_value: 10
+    max_value: 80
+    step: 5
+    initial_value: 35
+    optimistic: true
+    restore_value: false
+    mode: slider
+  - platform: template
+    id: pulse_duration
+    name: Drive Pulse
+    unit_of_measurement: ms
+    min_value: 150
+    max_value: 2000
+    step: 50
+    initial_value: 500
+    optimistic: true
+    restore_value: false
+    mode: slider
+
+  - platform: template
+    name: Voice Volume
+    id: voice_volume
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 75
+    step: 5
+    initial_value: 35
+    optimistic: true
+    restore_value: false
+    mode: slider
+    set_action:
+      - speaker.volume_set:
+          id: voice_speaker
+          volume: !lambda return x / 100.0f;
+
+button:
+  - platform: template
+    name: Forward
+    icon: mdi:arrow-up-bold
+    on_press:
+      - lambda: sparkbot::motion().request_pulse(0, (id(drive_speed).state / 100.0f) * ${y_sign}, id(pulse_duration).state, millis());
+  - platform: template
+    name: Backward
+    icon: mdi:arrow-down-bold
+    on_press:
+      - lambda: sparkbot::motion().request_pulse(0, -(id(drive_speed).state / 100.0f) * ${y_sign}, id(pulse_duration).state, millis());
+  - platform: template
+    name: Left
+    icon: mdi:arrow-left-bold
+    on_press:
+      - lambda: sparkbot::motion().request_pulse(-(id(drive_speed).state / 100.0f) * ${x_sign}, 0, id(pulse_duration).state, millis());
+  - platform: template
+    name: Right
+    icon: mdi:arrow-right-bold
+    on_press:
+      - lambda: sparkbot::motion().request_pulse((id(drive_speed).state / 100.0f) * ${x_sign}, 0, id(pulse_duration).state, millis());
+  - platform: template
+    name: Stop
+    icon: mdi:stop-circle
+    on_press:
+      - lambda: sparkbot::motion().stop();
+
+  - platform: template
+    name: Talk
+    icon: mdi:microphone
+    on_press:
+      - script.execute: start_conversation
+  - platform: template
+    name: End Conversation
+    icon: mdi:microphone-off
+    on_press:
+      - voice_assistant.stop:
+          id: assistant
+      - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Idle;
+      - script.execute: rearm_wake_word
+
+interval:
+  # Stock C2 reads UART in 20 ms windows and parses a whole ASCII command.
+  # Send at 100 ms intervals, including neutral, and drain C2's UART echo.
+  - interval: 100ms
+    then:
+      - if:
+          condition:
+            and:
+              - wifi.connected:
+              - api.connected:
+                  state_subscription_only: true
+          else:
+            - lambda: sparkbot::motion().stop();
+      - lambda: |-
+          auto &m = sparkbot::motion();
+          const auto now = millis();
+          uint8_t b = 0;
+          // Bound work per tick; avoid an unbounded loop if the bus is noisy.
+          for (unsigned i = 0; i < 512 && id(chassis_uart).available(); ++i) {
+            if (!id(chassis_uart).read_byte(&b)) break;
+            m.receive(b, now);
+          }
+          const auto f = m.next_frame(now);
+          id(chassis_uart).write_str(f.data());
+          id(chassis_link).publish_state(m.link_ok(now));
+          id(drive_requested).publish_state(m.active());
+  # Time-driven LCD animation, max ~12 fps, no blocking delays or per-frame heap allocations.
+  - interval: 83ms
+    startup_delay: 1s
+    then:
+      - lambda: |-
+          const auto mode = id(face_mode).current_option();
+          auto face = sparkbot::choose_face(std::string_view(mode.empty() ? "" : mode.c_str(), mode.size()), sparkbot::voice_phase(), sparkbot::motion().active());
+          sparkbot::face_player().render(*id(face_lcd), face, millis());
+
+# LCD ST7789 240x240; matches official BSP. GPIO46 is BOTH LCD backlight and
+# NS4150B amplifier enable on MAIN V1.2. Keep high; never PWM or expose as dimmer.
+spi:
+  id: lcd_spi
+  clk_pin: GPIO21
+  mosi_pin: GPIO47
+  interface: hardware
+
+output:
+  - platform: gpio
+    id: lcd_amp_enable
+    pin: GPIO46
+
+display:
+  - platform: mipi_spi
+    id: face_lcd
+    model: ST7789V
+    spi_id: lcd_spi
+    cs_pin: GPIO44
+    dc_pin: GPIO43
+    dimensions:
+      width: 240
+      height: 240
+      offset_width: 0
+      offset_height: 0
+    color_order: RGB
+    byte_order: big_endian
+    invert_colors: true
+    data_rate: 40MHz
+    update_interval: never
+
+select:
+  - platform: template
+    id: face_mode
+    name: LCD Expression
+    optimistic: true
+    restore_value: false
+    initial_option: Auto
+    options:
+      - Auto
+      - Look
+      - Ask
+      - Think
+      - Speak
+      - Running
+
+# ES8311 on the original I2C bus, analog electret microphone (not PDM),
+# shared Philips I2S bus 16kHz/16-bit, MCLK 256fs as per original codec design.
+audio_dac:
+  - platform: es8311
+    id: voice_codec
+    i2c_id: board_i2c
+    address: 0x18
+    bits_per_sample: 16bit
+    sample_rate: 16000
+    use_mclk: true
+    use_microphone: false  # false selects analog MIC, true would select PDM
+    mic_gain: 24DB
+
+i2s_audio:
+  - id: voice_bus
+    i2s_mclk_pin: GPIO45
+    i2s_bclk_pin: GPIO39
+    i2s_lrclk_pin: GPIO41
+    full_duplex: true
+
+microphone:
+  - platform: i2s_audio
+    id: voice_mic
+    i2s_audio_id: voice_bus
+    i2s_din_pin: GPIO40
+    adc_type: external
+    pdm: false
+    channel: left
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    mclk_multiple: 256
+    correct_dc_offset: true
+
+speaker:
+  - platform: i2s_audio
+    id: voice_speaker
+    i2s_audio_id: voice_bus
+    i2s_dout_pin: GPIO42
+    dac_type: external
+    audio_dac: voice_codec
+    channel: mono
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    mclk_multiple: 256
+    buffer_duration: 300ms
+
+# Optional local wake word. Disabled until user explicitly enables the HA switch.
+micro_wake_word:
+  id: local_wake
+  microphone:
+    microphone: voice_mic
+    channels: 0
+  models:
+    - model: github://esphome/micro-wake-word-models/models/v2/okay_nabu.json@40ff33f57f8fc6ad71a75ef085abbf742495b225
+      id: okay_nabu_model
+  stop_after_detection: true
+  on_wake_word_detected:
+    - if:
+        condition:
+          and:
+            - switch.is_on: wake_enabled
+            - voice_assistant.connected:
+                id: assistant
+            - not:
+                voice_assistant.is_running:
+                  id: assistant
+        then:
+          - voice_assistant.start:
+              id: assistant
+              wake_word: !lambda return wake_word;
+
+switch:
+  - platform: template
+    id: wake_enabled
+    name: Local Wake Word
+    icon: mdi:ear-hearing
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    turn_on_action:
+      - script.execute: rearm_wake_word
+    turn_off_action:
+      - micro_wake_word.stop:
+          id: local_wake
+
+# HA Assist performs STT -> OpenAI conversation -> TTS. No OpenAI API key on S3.
+voice_assistant:
+  id: assistant
+  microphone: voice_mic
+  speaker: voice_speaker
+  micro_wake_word: local_wake
+  use_wake_word: false  # local model handles wake-up, not a continuous server mic
+  noise_suppression_level: 2
+  auto_gain: 18dBFS
+  volume_multiplier: 1.0
+  on_start:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Listening;
+  on_listening:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Listening;
+  on_stt_vad_end:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Thinking;
+  on_stt_end:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Thinking;
+  on_intent_start:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Thinking;
+  on_tts_start:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Speaking;
+  on_tts_stream_start:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Speaking;
+  on_tts_stream_end:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Idle;
+    - script.execute: rearm_wake_word
+  on_end:
+    - script.execute: rearm_wake_word
+  on_error:
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Idle;
+    - script.execute: rearm_wake_word
+  on_client_connected:
+    - script.execute: rearm_wake_word
+  on_client_disconnected:
+    - micro_wake_word.stop:
+        id: local_wake
+    - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Idle;
+
+script:
+  - id: start_conversation
+    mode: single
+    then:
+      - if:
+          condition:
+            and:
+              - voice_assistant.connected:
+                  id: assistant
+              - not:
+                  voice_assistant.is_running:
+                    id: assistant
+          then:
+            - micro_wake_word.stop:
+                id: local_wake
+            - voice_assistant.start:
+                id: assistant
+                silence_detection: true
+  - id: rearm_wake_word
+    mode: restart
+    then:
+      - wait_until:
+          condition:
+            not:
+              voice_assistant.is_running:
+                id: assistant
+          timeout: 30s
+      - if:
+          condition:
+            not:
+              voice_assistant.is_running:
+                id: assistant
+          then:
+            - lambda: sparkbot::voice_phase() = sparkbot::VoicePhase::Idle;
+            - if:
+                condition:
+                  and:
+                    - switch.is_on: wake_enabled
+                    - voice_assistant.connected:
+                        id: assistant
+                then:
+                  - micro_wake_word.start:
+                      id: local_wake
+
+# The calling device YAML supplies the matching external_components entry.
+sparkbot_head: {}

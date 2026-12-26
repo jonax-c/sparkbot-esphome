@@ -1,0 +1,22 @@
+# Copy this file into your ESPHome configuration directory.
+substitutions:
+  sparkbot_repo_url: https://github.com/jonax-c/sparkbot-esphome.git
+  sparkbot_repo_ref: main
+  sparkbot_wifi_ssid: !secret wifi_ssid
+  sparkbot_wifi_password: !secret wifi_password
+  sparkbot_head_api_key: !secret sparkbot_api_key
+
+packages:
+  sparkbot:
+    url: ${sparkbot_repo_url}
+    ref: ${sparkbot_repo_ref}
+    files: [packages/head.yaml]
+    refresh: 1d
+
+external_components:
+  - source:
+      type: git
+      url: ${sparkbot_repo_url}
+      ref: ${sparkbot_repo_ref}
+    components: [sparkbot_head]
+    refresh: 1d

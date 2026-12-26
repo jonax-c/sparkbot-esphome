@@ -1,0 +1,25 @@
+SparkBot ESPHome adaptation
+
+Based on the ESP-Friends ESP-SparkBot project:
+https://gitee.com/esp-friends/esp_sparkbot
+Canonical source commit: d42c5b43e25168fa3592a9c3d113ab5631f47023
+Reference GitHub mirror commit: dc3b4831772b88fc3ed0e4851c1c373ad004e807
+https://github.com/techedger/esp_sparkbot
+
+The original motion-control source bears the following notice:
+Copyright 2023-2024 Espressif Systems (Shanghai) CO LTD
+Apache License 2.0. See LICENSE.
+
+Original Lottie files under assets/lottie/ are retained unchanged; all five
+were byte-for-byte verified with the canonical source commit. The generated
+RGB565 RLE representation in components/sparkbot_head/sparkbot_face_data.h,
+face preview, and face manifest are adaptations of these original assets.
+The head and base control implementations, ESPHome YAML, tests, Home
+Assistant examples and installation documents are modified/reimplemented
+for ESPHome; not official Espressif firmware.
+
+Original Okay Nabu model by Kevin Ahrendt, from ESPHome's official
+micro-wake-word-models repository:
+https://github.com/esphome/micro-wake-word-models
+40ff33f57f8fc6ad71a75ef085abbf742495b225
+See assets/wake/LICENSE and assets/wake/okay_nabu.json.

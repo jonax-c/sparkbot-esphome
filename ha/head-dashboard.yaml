@@ -1,0 +1,115 @@
+# Home Assistant -> Dashboard -> Edit dashboard -> Add card -> Manual -> paste this file.
+# If HA assigned different entity IDs, replace the entity strings.
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: camera.sparkbot_camera
+    camera_image: camera.sparkbot_camera
+    camera_view: live
+    name: SparkBot Camera
+    show_name: true
+    show_state: false
+  - type: entities
+    title: SparkBot 操控設定
+    entities:
+      - entity: number.sparkbot_drive_speed
+        name: 移動速度
+      - entity: number.sparkbot_drive_pulse
+        name: 每次移動時間
+      - entity: binary_sensor.sparkbot_chassis_uart_link
+        name: 底座 UART 連線
+      - entity: binary_sensor.sparkbot_drive_requested
+        name: 已要求移動（非馬達回授）
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: markdown
+        content: "&nbsp;"
+      - type: button
+        entity: button.sparkbot_forward
+        name: 前進
+        icon: mdi:arrow-up-bold
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sparkbot_forward
+      - type: markdown
+        content: "&nbsp;"
+      - type: button
+        entity: button.sparkbot_left
+        name: 左轉
+        icon: mdi:arrow-left-bold
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sparkbot_left
+      - type: button
+        entity: button.sparkbot_stop
+        name: 停止
+        icon: mdi:stop-circle
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sparkbot_stop
+      - type: button
+        entity: button.sparkbot_right
+        name: 右轉
+        icon: mdi:arrow-right-bold
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sparkbot_right
+      - type: markdown
+        content: "&nbsp;"
+      - type: button
+        entity: button.sparkbot_backward
+        name: 後退
+        icon: mdi:arrow-down-bold
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sparkbot_backward
+      - type: markdown
+        content: "&nbsp;"
+  - type: entities
+    title: LCD 與語音
+    entities:
+      - entity: select.sparkbot_lcd_expression
+        name: 表情（Auto 自動）
+      - entity: switch.sparkbot_local_wake_word
+        name: 本地喚醒詞 Okay Nabu
+      - entity: number.sparkbot_voice_volume
+        name: 語音音量
+  - type: horizontal-stack
+    cards:
+      - type: button
+        entity: button.sparkbot_talk
+        name: 開始對話
+        icon: mdi:microphone
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sparkbot_talk
+      - type: button
+        entity: button.sparkbot_end_conversation
+        name: 結束對話
+        icon: mdi:microphone-off
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sparkbot_end_conversation

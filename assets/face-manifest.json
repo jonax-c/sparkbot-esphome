@@ -1,0 +1,58 @@
+{
+  "look": {
+    "original_frames": 60,
+    "fps": 12,
+    "unique_frames": 37,
+    "loop": [
+      0,
+      59
+    ],
+    "source_sha256": "a45255082180739d415a146243a31bd80d3b1286ba82922c39c33b128c28d6af"
+  },
+  "ask": {
+    "original_frames": 60,
+    "fps": 24,
+    "unique_frames": 25,
+    "loop": [
+      0,
+      59
+    ],
+    "source_sha256": "ed2253faad8719e2abafd173ccb85d2cd3db35374247e83820d6b07898710cc6"
+  },
+  "think": {
+    "original_frames": 96,
+    "fps": 24,
+    "unique_frames": 52,
+    "loop": [
+      0,
+      95
+    ],
+    "source_sha256": "1340db50ed922c10218ea21a1d3afca2ee934774fabe6df4335d015bcfd789c8"
+  },
+  "speak": {
+    "original_frames": 84,
+    "fps": 24,
+    "unique_frames": 23,
+    "loop": [
+      0,
+      83
+    ],
+    "source_sha256": "3c0338872d82372c988311a234c37dc6eda2d6ee97674e60a463473fae2736b4"
+  },
+  "running": {
+    "original_frames": 60,
+    "fps": 24,
+    "unique_frames": 31,
+    "loop": [
+      18,
+      37
+    ],
+    "source_sha256": "86ca26e4698e5ba2d6b2246111f74fa0433eb1cca51d5b3307b3da1d38bd4fea"
+  },
+  "total": {
+    "frames": 360,
+    "unique": 165,
+    "runs": 148517,
+    "run_bytes": 594068
+  }
+}
