@@ -64,5 +64,19 @@ Sources: [original schematics](https://oshwhub.com/esp-college/esp-sparkbot) (Ma
 
 - ESPHome 2026.12.2: local Git package configuration and C++ source generation pass; generated source selects ADC_UNIT_2 / ADC_CHANNEL_3 and includes the battery helper.
 - C++17 battery helper tests: divider, linear estimate, boundary clamp, monotonicity, and invalid/unknown readings pass.
-- Prior head and base motion and face host regression tests remain included. The complete new target firmware compile and real measurements on hardware are separate checks, not implied by configuration validation.
-- ESPHome 2026.12.2 Git 套件設定與 C++ 生成驗證通過，確認 ADC2_CH3；電量轉換及異常讀值測試通過。完整韌體重編譯與實機量測需另外驗證。
+- Prior head and base motion and face host regression tests remain included. The new target full compile has now passed; real measurements on hardware remain unverified.
+- ESPHome 2026.12.2 Git 套件設定與 C++ 生成驗證通過，確認 ADC2_CH3；電量轉換及異常讀值測試通過。完整韌體重編譯已通過，實機量測仍未驗證。
+
+
+### Clean public GitHub full compilation / 公開 GitHub 完整編譯 (2026-12-26)
+
+Commit `38ae8ee1e9859a075ff495e0321bfa7aca35773e`, both packages and external components pinned to that commit. ESPHome 2026.12.2, ESP-IDF 6.1.1, dummy local secrets only. The public repository was freshly cloned, config/--only-generate passed, and both complete builds exited successfully with factory and OTA images.
+
+| Target | OTA image bytes | App partition usage | Static RAM usage |
+| --- | ---: | ---: | ---: |
+| Head V0.3, S3 N16R8 | 1,854,224 | 22.8% | 37.9% |
+| Base V0.1, C2 2 MB | 760,016 | 96.6% | 52.6% |
+
+Static RAM is a link-time report, not runtime free heap. Test images contain local test credentials and are not distributed. ADC calibration, Wi-Fi coexistence, actual charging, camera, audio, and motion remain to be verified on hardware.
+
+兩款公開 GitHub 套件完整編譯成功；底座 2 MB app slot 接近滿載，更新前請確認實體 Flash 容量。本次無實機燒錄或充電測試。
