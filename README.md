@@ -1,8 +1,52 @@
 # SparkBot ESPHome
 
+[English](#english) | [繁體中文](#繁體中文)
+
+## English
+
+Control ESP-SparkBot with ESPHome. The ESP32-S3 head (v0.2) includes the camera, animated expressions, Home Assistant Assist/OpenAI voice, and UART motion control. The ESP32-C2 tracked base (v0.1) preserves the original head-to-base UART interface and controls the motors, charging indicators, and LEDs. The two ESPHome devices can be updated independently and retain the original four-pin magnetic UART connection.
+
+Both standalone firmware packages previously passed full compilation. This Git-based installation layout also passed Git package loading, configuration validation, C++ source generation, and host-side regression tests with ESPHome 2026.12.2. Physical flashing and hardware testing remain outstanding.
+
+### Installation via GitHub
+
+ESPHome's `packages` loads the complete device YAML configuration, while `external_components` automatically downloads the board-specific C++ headers, including the 1.9 MB LCD expression data. This is not a Home Assistant HACS `custom_components` integration.
+
+1. Use ESPHome Device Builder 2026.12.2, or a newer version that you have verified to be compatible.
+2. Save [examples/head.yaml](examples/head.yaml) and [examples/base.yaml](examples/base.yaml) as two separate local YAML files, for example `sparkbot.yaml` and `sparkbot-base.yaml`. Use only the configuration for the board you intend to flash; do not combine the head and base in one ESPHome node.
+3. `sparkbot_repo_url` is already set to this repository's Git clone URL. Set `sparkbot_repo_ref` to a verified branch, tag, or commit; a fixed revision is recommended. This public GitHub repository requires no authentication. For a private repository, supply local `username` and `password` values in both the package definition and the external component Git source (use a fine-grained GitHub PAT with read-only repository access, stored in `secrets.yaml`, never committed). Change the URL if using a different repository.
+4. Following [examples/secrets.example.yaml](examples/secrets.example.yaml), merge the Wi-Fi credentials and separate API keys into your existing ESPHome `secrets.yaml`. Generate each API key with `openssl rand -base64 32`. Keep the OpenAI API key in Home Assistant; it is not required in the firmware or repository.
+5. Select **Validate → Install**. Use USB for the first installation. OTA updates are supported for devices already running the previous version if the node name, partition table, and API key remain unchanged. Back up the stock firmware first. The default 2 MB base build occupies nearly 97% of its app slot. Verify the actual flash capacity with `esptool flash-id` first; if the module has 4 MB, set `base_flash_size: 4MB` in the local configuration. Changing the partition table requires USB reflashing.
+6. Add both ESPHome devices to Home Assistant. Optionally use the dashboard examples in `ha/`. For voice, follow the [original head installation guide](docs/head-standalone.md) to configure HA Assist and OpenAI.
+
+Git updates are downloaded at compile time, not automatically flashed onto the device. Recompile and use Install/OTA to apply updates. The first build downloads ESP-IDF and other dependencies. Validate new versions before upgrading.
+
+### Repository structure
+
+- `packages/head.yaml` / `packages/base.yaml`: complete hardware configurations, using secret substitutions supplied by the local device YAML.
+- `components/sparkbot_head` / `components/sparkbot_base`: ESPHome external components containing the C++ helpers and LCD RLE data.
+- `assets/`: original expression assets and licenses. The local wake-word model is loaded from a pinned official GitHub commit; its JSON and TFLite files match those included with the original v0.2 package.
+- `ha/`: Home Assistant dashboards and optional voice-control scripts.
+- `docs/`: hardware, installation, and validation records from the standalone ZIP releases. The standalone installation steps are retained for reference; use the Git instructions above for this repository.
+- `tests/`: standalone C++17 compatibility and expression tests.
+
+The head remains the sole source of motion commands for the base; no separate competing motion-control interface is exposed. The stock base's long-running dance command is not executed. Software stop protection, the charging interlock, and actual hardware behavior must be tested with the tracks lifted off the ground. They are not a physical emergency stop. Read the hardware limitations and acceptance tests in the original installation guides.
+
+### Validation
+
+See the [Git installation validation](docs/git-package-validation.md) and the original [head](docs/head-validation.md) and [base](docs/base-validation.md) validation records.
+
+### License and attribution
+
+Original SparkBot hardware, firmware, and expression assets: [ESP-Friends upstream project](https://gitee.com/esp-friends/esp_sparkbot/tree/d42c5b43e25168fa3592a9c3d113ab5631f47023) and [esp_sparkbot GitHub mirror](https://github.com/techedger/esp_sparkbot/tree/dc3b4831772b88fc3ed0e4851c1c373ad004e807). The original Apache-2.0 license is included in [LICENSE](LICENSE) and [assets/LICENSE-upstream.txt](assets/LICENSE-upstream.txt). See [NOTICE](NOTICE) for attribution and modifications. The Okay Nabu model has separate copyright and licensing information in [assets/wake/LICENSE](assets/wake/LICENSE). See the original validation documents for ESPHome component and local model sources.
+
+---
+
+## 繁體中文
+
 以 ESPHome 控制 ESP-SparkBot：ESP32-S3 頭部 V0.2（攝影機、表情、HA Assist/OpenAI 語音、UART 車控），ESP32-C2 底座 V0.1（原廠頭部 UART 相容、馬達、充電及 LED）。兩個 ESPHome 裝置可獨立升級，保留 4P 磁吸 UART。兩款原始韌體曾分別完整編譯，這個 Git 安裝結構已另外通過 ESPHome 2026.12.2 的 Git 套件載入、設定驗證和 C++ source generation、host 回歸測試。尚無實機燒錄結果。
 
-## ESPHome Git 安裝
+### ESPHome Git 安裝
 
 ESPHome 的 `packages` 載入完整裝置的 YAML；`external_components` 自動下載板子相依 C++ headers（無須另外複製 1.9 MB LCD 表情檔）。不是 Home Assistant 的 HACS `custom_components`。
 
@@ -15,7 +59,7 @@ ESPHome 的 `packages` 載入完整裝置的 YAML；`external_components` 自動
 
 Git 更新是 ESPHome 編譯時下載，不會自動對裝置燒錄。需要重新編譯與 Install/OTA；首次建置需下載 ESP-IDF 等依賴。建議驗證新版本再升級。
 
-## 結構
+### 結構
 
 - `packages/head.yaml` / `base.yaml`：完整硬體配置，從 device YAML 取得 local secret substitutions。
 - `components/sparkbot_head` / `sparkbot_base`：ESPHome external components，包含原始 C++ helpers、LCD RLE。
@@ -26,10 +70,10 @@ Git 更新是 ESPHome 編譯時下載，不會自動對裝置燒錄。需要重�
 
 底部 motor control 維持頭部主控，不額外暴露第二套獨立移動控制入口。底部原廠長時間 dance 指令不執行；軟體停止保護、充電鎖及硬體實際行為需在履帶架空時確認，且不等於物理急停。請閱讀原版安裝說明中的驗收和硬體限制。
 
-## 驗證
+### 驗證
 
 參見 [Git 安裝驗證](docs/git-package-validation.md) 以及原始頭部/底座驗證紀錄。
 
-## 授權
+### 授權
 
 原始 SparkBot 硬體/韌體與表情資產：[ESP-Friends 原始專案](https://gitee.com/esp-friends/esp_sparkbot/tree/d42c5b43e25168fa3592a9c3d113ab5631f47023)、[esp_sparkbot GitHub 鏡像](https://github.com/techedger/esp_sparkbot/tree/dc3b4831772b88fc3ed0e4851c1c373ad004e807)，Apache-2.0 原授權見 LICENSE 和 assets/LICENSE-upstream.txt。Okay Nabu 模型版權及授權另見 assets/wake/LICENSE。ESPHome 元件與本地模型來源見原始驗證說明。
