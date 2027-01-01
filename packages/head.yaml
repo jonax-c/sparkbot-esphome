@@ -16,7 +16,7 @@ substitutions:
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
-  min_version: 2026.12.2
+  min_version: 2026.11.3
   on_boot:
     priority: -100
     then:

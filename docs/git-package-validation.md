@@ -16,3 +16,12 @@
 - **Full target compile and link: PASS** for both head V0.3 (S3, 16 MB Flash: image 1,854,224 bytes; 22.8% of OTA slot, 37.9% static RAM) and base V0.1 (C2, 2 MB Flash: image 760,016 bytes; 96.6% of OTA slot, 52.6% static RAM) with ESPHome 2026.12.2 / ESP-IDF 6.1.1. Factory/OTA files generated with dummy credentials and are not published.
 - Battery helper tests, all head frame/motion and base motion host tests passed; generated head ADC channel verified.
 - Actual hardware and charging performance still untested. See [head battery monitoring and simultaneous charging](head-v0.3-battery.md).
+
+
+## ESPHome 2026.11.3 compatibility (2027-01-01)
+
+- Tested from public main commit `1e2bf8cadaedbcf0578dfeded4c7a6437218fece` using an isolated Git checkout and the normal package/external component entry points with test credentials. Both unmodified packages initially rejected 2026.11.3 solely due to the declared minimum. The test lowered each package's `min_version` to `2026.11.3`; no functionality or partition changes were made.
+- ESPHome 2026.11.3 / ESP-IDF 5.5.6: both configurations validated, generated C++ and successfully compiled and linked factory/OTA firmware. esptool verified chip IDs, image checksum and validation hash.
+- Head v0.4 (16 MB): OTA image 1,846,272 bytes / 8,126,464-byte app slot (22.7%); static RAM 128,823 / 341,760 bytes (37.7%).
+- Base v0.1 (2 MB): OTA image 778,960 bytes / 786,432-byte app slot (99.0%); just 7,472 bytes (7.3 KiB) remain; static RAM 100,282 / 191,344 bytes (52.4%). The 2026.12.2 build has more margin. Do not assume future changes will fit the 2 MB configuration.
+- All five host regression programs passed: base UART/protocol (2,601 axis pairs), head motion (2,401 pairs), battery, original animations (165 unique / 360 timeline frames), and standby display. No physical flashing or Home Assistant/voice hardware tests were performed.
